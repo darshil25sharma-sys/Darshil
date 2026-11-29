@@ -1,0 +1,33 @@
+/* ===== Burning / floating layer for the footer-boy (contact) section + embers (added) ===== */
+@keyframes fxb-flicker-a{0%,100%{opacity:.35;scale:1}18%{opacity:.7;scale:1.06}32%{opacity:.42;scale:.97}51%{opacity:.78;scale:1.1}73%{opacity:.4;scale:1}88%{opacity:.62;scale:1.04}}
+@keyframes fxb-flicker-b{0%,100%{opacity:.5;translate:0 0}22%{opacity:.85;translate:1% -3%}41%{opacity:.45;translate:-1% -1%}67%{opacity:.9;translate:.5% -4%}84%{opacity:.55;translate:0 -1%}}
+@keyframes fxb-flicker-c{0%,100%{opacity:.25}12%{opacity:.8}25%{opacity:.35}44%{opacity:.95}58%{opacity:.3}79%{opacity:.75}}
+
+/* gentle floating of the big background pictures (contact + services) */
+.contact__art,.services__art{will-change:translate,rotate;transform-origin:50% 100%;animation:fx-float 9s ease-in-out infinite}
+.contact,.services,.statement{isolation:isolate}
+
+/* layer that sits exactly on top of the contact picture (size set by JS) */
+.fxb-layer{position:absolute;z-index:-1;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 1.4s ease;
+  transform-origin:50% 100%;animation:fx-float 9s ease-in-out infinite;
+  -webkit-mask-image:linear-gradient(90deg,#0000 0%,#000 30%),linear-gradient(#000 55%,#0000 100%);
+  -webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,#0000 0%,#000 30%),linear-gradient(#000 55%,#0000 100%);mask-composite:intersect}
+.fxb-layer.is-on{opacity:1}
+.fxb-flame{position:absolute;border-radius:50%}   /* gradients are already soft: no blur / blend (fast) */
+/* >>> positions are % of the contact picture. Move/resize these to match YOUR image <<< */
+.fxb-flame--body{left:14%;top:26%;width:38%;height:72%;background:radial-gradient(closest-side,#ff5a14 0%,#b4101c 45%,transparent 75%);animation:fxb-flicker-a 2.6s infinite}
+.fxb-flame--roof{left:-4%;bottom:-6%;width:86%;height:42%;background:radial-gradient(closest-side,#ff8a1f 0%,#e0261d 50%,transparent 80%);animation:fxb-flicker-b 3.4s infinite}
+.fxb-flame--head{left:27%;top:17%;width:14%;height:18%;background:radial-gradient(closest-side,#ffd36a 0%,#ff6a1a 50%,transparent 80%);animation:fxb-flicker-c 2.1s infinite}
+.fxb-canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* full-section ember canvases (services / statement) */
+.fxb-embers{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.4s}
+.fxb-embers.is-on{opacity:1}
+.fxb-embers canvas{width:100%;height:100%;display:block}
+
+@media (prefers-reduced-motion:reduce){
+  .contact__art,.services__art,.fxb-layer,.fxb-flame{animation:none}
+  .fxb-embers,.fxb-layer .fxb-canvas{display:none}
+}
+html[data-motion=off] .contact__art,html[data-motion=off] .services__art,html[data-motion=off] .fxb-layer,html[data-motion=off] .fxb-flame{animation:none}
+html[data-motion=off] .fxb-embers,html[data-motion=off] .fxb-canvas{display:none}

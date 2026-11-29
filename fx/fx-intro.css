@@ -1,0 +1,155 @@
+/* =====================================================================
+   fx-intro.css  -  cinematic intro (boot screen -> glitch name -> diagonal slash split)
+   Loaded in <head>. The page is covered with black from the very first
+   frame (html.fx-intro::before) so the site never "flashes" before the intro.
+   ===================================================================== */
+
+/* ---- instant black cover + a red line that grows while the page loads ---- */
+html.fx-intro{overflow:hidden}
+html.fx-intro::before{
+  content:"";position:fixed;inset:0;z-index:2147483000;background:#0a0a0a;
+}
+html.fx-intro::after{
+  content:"";position:fixed;left:0;right:0;top:50%;height:2px;z-index:2147483001;
+  background:#b4101c;transform:scaleX(0);transform-origin:0 50%;
+  animation:fxi-line 1.4s cubic-bezier(.65,0,.2,1) forwards;
+}
+html.fx-intro-ready::after{display:none}      /* real overlay took over */
+@keyframes fxi-line{to{transform:scaleX(1)}}
+
+
+/* ---- the real overlay (built by fx-intro.js) ---- */
+.fx-intro{
+  position:fixed;inset:0;z-index:2147483002;color:#ece7dc;
+  font-family:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+.fx-intro__half{
+  position:absolute;inset:0;background:#0a0a0a;
+  transition:transform 1.05s cubic-bezier(.76,0,.24,1);
+  will-change:transform;
+}
+.fx-intro__half--a{clip-path:polygon(0 0,100% 0,0 100%)}
+.fx-intro__half--b{clip-path:polygon(100% 0,100% 100%,0 100%)}
+.fx-intro.is-split .fx-intro__half--a{transform:translate(-105%,-105%)}
+.fx-intro.is-split .fx-intro__half--b{transform:translate(105%,105%)}
+
+/* faint grid + scanlines for a "screen" feeling */
+.fx-intro__fx{
+  position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.7) 100%);
+  transition:opacity .4s;
+}
+.fx-intro.is-split .fx-intro__fx{opacity:0}
+
+/* the red slash on the seam */
+.fx-intro__slash{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;
+  clip-path:inset(0 0 100% 0);                      /* hidden until .is-slash, then it is "drawn" top -> bottom */
+}
+.fx-intro__slash line{stroke:#ee3b47;stroke-width:5;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 8px #ee3b47)}
+.fx-intro.is-slash .fx-intro__slash{clip-path:inset(0 0 0 0);transition:clip-path .38s cubic-bezier(.65,0,.2,1)}
+.fx-intro.is-split .fx-intro__slash{opacity:0;transition:opacity .5s .2s}
+
+.fx-intro__stage{position:absolute;inset:0;z-index:2;transition:opacity .25s}
+.fx-intro.is-slash .fx-intro__stage{opacity:0}
+
+/* ---- phase 1: boot console ---- */
+.fx-intro__console{
+  position:absolute;left:clamp(1.25rem,5vw,4.5rem);top:clamp(1.5rem,10vh,6rem);
+  margin:0;font-size:clamp(.78rem,1.5vw,1.05rem);line-height:1.9;letter-spacing:.04em;
+  white-space:pre-wrap;transition:opacity .3s;
+}
+.fx-intro__console .ok{color:#ee3b47}
+.fx-intro__console .cursor{display:inline-block;width:.6em;height:1.1em;margin-left:.2em;vertical-align:-.15em;background:#ece7dc;animation:fxi-blink .8s steps(1) infinite}
+@keyframes fxi-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+.fx-intro__count{
+  position:absolute;right:clamp(1.25rem,5vw,4.5rem);bottom:clamp(2.2rem,9vh,5rem);
+  font-family:var(--font-display,Impact),Impact,"Arial Narrow",sans-serif;
+  font-size:clamp(4rem,16vw,15rem);line-height:.85;font-variant-numeric:tabular-nums;
+  transition:opacity .3s;
+}
+.fx-intro__count small{font-size:.35em;color:#ee3b47;margin-left:.1em}
+.fx-intro__bar{
+  position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.08);transition:opacity .3s;
+}
+.fx-intro__bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b4101c,#ee3b47);box-shadow:0 0 14px #ee3b47}
+.fx-intro.is-name .fx-intro__console,
+.fx-intro.is-name .fx-intro__count,
+.fx-intro.is-name .fx-intro__bar{opacity:0}
+
+/* ---- phase 2: the name, with glitch ---- */
+.fx-intro__name{
+  position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:1.2rem;
+  opacity:0;transition:opacity .15s;
+}
+.fx-intro.is-name .fx-intro__name{opacity:1}
+.fx-intro__kanji{
+  font-size:clamp(1rem,2vw,1.4rem);letter-spacing:.5em;color:#ee3b47;
+  transform:translateY(10px);opacity:0;
+}
+.fx-intro.is-name .fx-intro__kanji{animation:fxi-rise .7s .15s cubic-bezier(.16,1,.3,1) forwards}
+.fx-glitch{
+  position:relative;display:inline-block;
+  font-family:var(--font-display,Impact),Impact,"Arial Narrow",sans-serif;text-transform:uppercase;
+  font-size:clamp(3rem,10vw,10rem);line-height:.95;letter-spacing:.01em;color:#ece7dc;
+  white-space:pre;                       /* the name breaks into two lines: DARSHIL / SHARMA */
+}
+.fx-glitch::before,.fx-glitch::after{
+  content:attr(data-text);position:absolute;inset:0;pointer-events:none;
+}
+.fx-glitch::before{color:#ee3b47;transform:translate(-5px,0);clip-path:inset(0 0 55% 0);mix-blend-mode:screen}
+.fx-glitch::after {color:#3fd6ff;transform:translate(5px,0); clip-path:inset(55% 0 0 0);mix-blend-mode:screen}
+.fx-intro.is-name .fx-glitch{animation:fxi-name .9s steps(1) both}
+.fx-intro.is-name .fx-glitch::before{animation:fxi-slice-a .9s steps(1) both}
+.fx-intro.is-name .fx-glitch::after {animation:fxi-slice-b .9s steps(1) both}
+.fx-intro__role{
+  font-size:clamp(.7rem,1.4vw,1rem);letter-spacing:.35em;text-transform:uppercase;opacity:0;
+}
+.fx-intro.is-name .fx-intro__role{animation:fxi-rise .8s .55s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes fxi-rise{to{opacity:1;transform:none}}
+@keyframes fxi-name{
+  0%{transform:scale(1.18) skewX(8deg);opacity:0}
+  12%{transform:translate(-8px,0) skewX(-6deg);opacity:1}
+  24%{transform:translate(6px,0)}
+  36%{transform:translate(-3px,2px) skewX(3deg)}
+  50%{transform:none}
+  100%{transform:none}
+}
+@keyframes fxi-slice-a{
+  0%{clip-path:inset(0 0 80% 0);transform:translate(-14px,0)}
+  15%{clip-path:inset(30% 0 40% 0);transform:translate(10px,0)}
+  30%{clip-path:inset(60% 0 10% 0);transform:translate(-9px,0)}
+  45%{clip-path:inset(10% 0 70% 0);transform:translate(6px,0)}
+  60%,100%{clip-path:inset(0 0 100% 0);transform:none}
+}
+@keyframes fxi-slice-b{
+  0%{clip-path:inset(75% 0 0 0);transform:translate(14px,0)}
+  15%{clip-path:inset(20% 0 55% 0);transform:translate(-10px,0)}
+  30%{clip-path:inset(45% 0 30% 0);transform:translate(9px,0)}
+  45%{clip-path:inset(80% 0 0 0);transform:translate(-6px,0)}
+  60%,100%{clip-path:inset(100% 0 0 0);transform:none}
+}
+
+/* skip */
+.fx-intro__skip{
+  position:absolute;right:clamp(1.25rem,5vw,4.5rem);top:clamp(1.25rem,4vh,2.5rem);z-index:5;
+  background:none;border:1px solid rgba(236,231,220,.35);color:#ece7dc;cursor:pointer;
+  padding:.55rem .9rem;font:inherit;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+  transition:background .2s,color .2s,opacity .3s;
+}
+.fx-intro__skip:hover{background:#ece7dc;color:#0a0a0a}
+.fx-intro.is-slash .fx-intro__skip{opacity:0;pointer-events:none}
+
+
+/* ---- first view: after the intro the hero picture zooms in like a camera push ---- */
+@keyframes fxi-hero-zoom{from{scale:1.22}to{scale:1}}
+html.fx-hero-enter section.hero .living{
+  animation:fx-float 6.5s ease-in-out infinite, fxi-hero-zoom 2.8s cubic-bezier(.16,1,.3,1) both;
+}
+
+@media (prefers-reduced-motion:reduce){
+  html.fx-intro::before,html.fx-intro::after,.fx-intro{display:none}
+}
