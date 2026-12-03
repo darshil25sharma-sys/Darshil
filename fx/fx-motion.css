@@ -1,3 +1,4 @@
+@import url("fx-fonts.css");
 /* =====================================================================
    fx-motion.css
    Styles for fx-motion.js  (animation on EVERY element + smooth scroll)
@@ -194,3 +195,99 @@ html.fx-smooth{scroll-behavior:auto!important}
 .fx-eye-scrub .fx-lid--top   {transform:translateY(calc(var(--lid,0) * -112%))}
 .fx-eye-scrub .fx-lid--bottom{transform:translateY(calc(var(--lid,0) * 112%))}
 .fx-eye-scrub .fx-eye-flash{animation:none !important;opacity:var(--flash,0)}
+
+/* ------------------------------------------------------------------
+   9. BOLDER TEXT
+   Change these three numbers to make the text lighter / heavier.
+   (400 = normal, 600 = semi-bold, 700 = bold, 800 = extra bold)
+   The big condensed headings (Anton) are already at their heaviest.
+   ------------------------------------------------------------------ */
+:root{
+  --fx-w-body:400;     /* paragraphs, buttons, menu            */
+  --fx-w-mono:500;     /* small spaced-out labels (RECEIPT NO, STACK, NOW...) */
+  --fx-w-serif:400;    /* the italic serif lines (can't go bolder, see stroke) */
+}
+body{font-weight:var(--fx-w-body)}
+.font-mono,[class*="eyebrow"],[class*="label"],[class*="meta"],[class*="__no"],[class*="__tag"],[class*="__kicker"],
+[class*="ticket__"],[class*="chapter"],[class*="nav"] a{font-weight:var(--fx-w-mono)}
+/* the big condensed font has only ONE weight - never fake-bold it (it smudges) */
+h1,h2,h3,h4,h5,h6,.display,[class*="display"],[class*="__title"],[class*="__rank"],[class*="__stamp"],
+[class*="__index"],[class*="__num"],.outline-text{font-weight:400}
+
+/* ------------------------------------------------------------------
+   10. ATTENTION FONT: the big condensed font (Anton) on things that
+   must grab the eye - buttons, badges, tags, card titles, rank numbers.
+   Remove any selector from this list to put that item back to normal.
+   ------------------------------------------------------------------ */
+.btn,.tag,.pcard__open,.hero__cta,.svc__cta,.ticket__rank,.pcard__index{
+  font-family:var(--font-display);font-weight:400;letter-spacing:.06em;text-transform:uppercase;
+}
+
+/* ------------------------------------------------------------------
+   11. REMOVED from the header: colour dots and the "Motion on" button
+   ------------------------------------------------------------------ */
+.theme-dots,.motion-toggle{display:none !important}
+
+/* ------------------------------------------------------------------
+   12. If the heading font fails to load (fallback is much wider), shrink
+   the stack headings so they never run into the tech chips.
+   ------------------------------------------------------------------ */
+.layer__head{min-width:0}
+.fx-no-display-font .layer__name{font-size:clamp(2.6rem,7.2vw,7.5rem)}
+
+/* ------------------------------------------------------------------
+   13. NEW LOGO (the letters come from the HTML: <span class="brand__mark">DS</span>)
+   ------------------------------------------------------------------ */
+.brand__mark{
+  position:relative;overflow:hidden;width:2.7rem;height:2.7rem;
+  background:var(--accent);color:var(--paper);
+  font:400 1.55rem/1 var(--font-display);letter-spacing:.04em;
+  clip-path:polygon(0 0,78% 0,100% 22%,100% 100%,22% 100%,0 78%);   /* two cut corners */
+  transition:transform .5s cubic-bezier(.16,1,.3,1);
+}
+.brand__mark::before{                    /* thin diagonal slash through the letters */
+  content:"";position:absolute;left:-10%;top:48%;width:120%;height:2px;
+  background:var(--paper);opacity:.55;transform:rotate(-38deg);
+}
+.brand__mark::after{                     /* light sweep every few seconds */
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);
+  transform:translateX(-130%);animation:fx-logo-shine 5s ease-in-out 1.5s infinite;
+}
+@keyframes fx-logo-shine{0%,70%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+.brand:hover .brand__mark{transform:rotate(-9deg) scale(1.1)}
+.brand__handle{font-family:var(--font-display);font-weight:400;font-size:1.05rem;letter-spacing:.14em}
+
+/* ------------------------------------------------------------------
+   14. REMOVED: the "Off the page" photo strip
+   ------------------------------------------------------------------ */
+.snaps{display:none !important}
+
+/* ------------------------------------------------------------------
+   15. Mouse trail canvas (drawn by fx-motion.js -> trail())
+   ------------------------------------------------------------------ */
+.fx-trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:84}
+@media (prefers-reduced-motion:reduce){.fx-trail{display:none}.brand__mark::after{animation:none}}
+
+/* ------------------------------------------------------------------
+   16. FOOTER - "Find me" social links row (the links live in sync_footer.py)
+   ------------------------------------------------------------------ */
+.credits__social{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 2rem;
+  margin-top:clamp(1.8rem,3.5vw,3rem);padding-top:1.4rem;
+  border-top:1px solid color-mix(in srgb,var(--paper) 22%,transparent);
+}
+.credits__find{margin-right:.8rem;font:500 .72rem var(--font-mono);letter-spacing:.22em;text-transform:uppercase;color:rgba(236,231,220,.6)}
+.credits__social a{
+  position:relative;padding-bottom:.2rem;
+  font-family:var(--font-display);font-size:1.15rem;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--paper);text-decoration:none;transition:color .25s;
+}
+.credits__social a::after{                /* red line that slides in on hover */
+  content:"";position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--accent);
+  transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.16,1,.3,1);
+}
+.credits__social a:hover{color:var(--accent-hi,#ee3b47)}
+.credits__social a:hover::after{transform:scaleX(1)}
+.credits__social a span{display:inline-block;transition:transform .3s}
+.credits__social a:hover span{transform:translate(3px,-3px)}

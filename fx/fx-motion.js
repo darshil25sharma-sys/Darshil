@@ -521,6 +521,124 @@
     })();
   }
 
+
+  /* =================================================================
+     CURSOR - the red follower circle.
+     Hover a project card -> it grows into a red "OPEN" circle.
+     Hover any link/button -> it becomes a ring.
+     (the label text comes from  data-cursor="Open"  in the HTML)
+     ================================================================= */
+  function cursor(){
+    var el = document.querySelector('.cursor'); if(!el) return;
+    if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return;     // phones: no cursor
+    var label = el.querySelector('.cursor__label');
+    var x = innerWidth / 2, y = innerHeight / 2, cx = x, cy = y, running = false;
+    function loop(){
+      cx += (x - cx) * .5; cy += (y - cy) * .5;
+      el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)';
+      if(Math.abs(x - cx) > .1 || Math.abs(y - cy) > .1) requestAnimationFrame(loop); else running = false;
+    }
+    addEventListener('pointermove', function(e){
+      x = e.clientX; y = e.clientY; el.classList.add('is-on');
+      if(!running){ running = true; requestAnimationFrame(loop); }
+    }, { passive:true });
+    document.addEventListener('pointerover', function(e){
+      var t = e.target.closest ? e.target : e.target.parentElement; if(!t) return;
+      var c = t.closest('[data-cursor]');
+      if(c){ label.textContent = c.getAttribute('data-cursor'); el.classList.add('is-label'); el.classList.remove('is-link'); return; }
+      el.classList.remove('is-label');
+      el.classList.toggle('is-link', !!t.closest('a,button,[role=button],input,textarea,summary'));
+    });
+    document.documentElement.addEventListener('pointerleave', function(){ el.classList.remove('is-on'); });
+  }
+
+  /* if the big heading font did not load (opened without a server), use smaller headings so nothing overlaps */
+  function fontGuard(){
+    if(!document.fonts || !document.fonts.ready) return;
+    document.fonts.ready.then(function(){
+      try{ if(!document.fonts.check('1em Anton')) document.documentElement.classList.add('fx-no-display-font'); }catch(e){}
+    });
+  }
+
+
+  /* =================================================================
+     MOUSE TRAIL - one smooth INK BRUSH stroke that follows the pointer.
+     It is thick at the pointer, thins to a sharp point, and shrinks away when you stop.
+     Black ink on light parts of the page, cream ink on dark parts.
+     TRAIL = { life: how long the tail lasts (ms), width: thickness at the pointer (px),
+               follow: 0.1 (lazy, silky) ... 0.6 (tight), drops: 0-1 ink droplets when moving fast }
+     ================================================================= */
+  var TRAIL = { life: 300, width: 9, follow: .65, drops: .3 };
+  function trail(){
+    if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var cv = document.createElement('canvas'); cv.className = 'fx-trail'; cv.setAttribute('aria-hidden','true');
+    document.body.appendChild(cv);
+    var ctx = cv.getContext('2d'), W = 0, H = 0, running = false, active = false;
+    var tx = 0, ty = 0, hx = 0, hy = 0, pts = [], drops = [], ink = '#0f0f0f', lastCheck = 0;
+    function size(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+    size(); addEventListener('resize', size);
+
+    /* dark or light under the pointer?  (checked ~8 times a second, not every frame) */
+    function lum(c){ var m = c.match(/[\d.]+/g); if(!m) return null; if(m.length > 3 && +m[3] === 0) return null; return (.2126*m[0] + .7152*m[1] + .0722*m[2]) / 255; }
+    function pickInk(x, y){
+      var el = document.elementFromPoint(x, y), L = null;
+      while(el && el !== document.documentElement){
+        if(el.matches && el.matches('.on-ink,.contact,.fx-exit,[class*="--ink"]')){ L = 0; break; }
+        L = lum(getComputedStyle(el).backgroundColor); if(L !== null) break; el = el.parentElement;
+      }
+      ink = (L !== null && L < .45) ? '#ece7dc' : '#0f0f0f';
+    }
+
+    addEventListener('pointermove', function(e){
+      tx = e.clientX; ty = e.clientY;
+      if(!active){ active = true; hx = tx; hy = ty; }
+      var now = performance.now();
+      if(now - lastCheck > 120){ lastCheck = now; pickInk(tx, ty); }
+      if(!running){ running = true; requestAnimationFrame(frame); }
+    }, { passive:true });
+    document.documentElement.addEventListener('pointerleave', function(){ active = false; });
+
+    function frame(now){
+      var dx = tx - hx, dy = ty - hy;
+      hx += dx * TRAIL.follow; hy += dy * TRAIL.follow;                 // the brush tip eases toward the pointer
+      var sp = Math.sqrt(dx*dx + dy*dy) * TRAIL.follow;                 // pixels moved this frame
+      if(active && sp > .25){
+        pts.push({ x:hx, y:hy, t:now, f:Math.min(1, .4 + sp / 14) });   // faster stroke = fatter ink
+        if(sp > 9 && Math.random() < TRAIL.drops * .25) drops.push({ x:hx, y:hy, vx:(Math.random()-.5)*3, vy:(Math.random()-.5)*3, t:now, r:1.2 + Math.random()*2.2 });
+      }
+      while(pts.length && now - pts[0].t > TRAIL.life) pts.shift();
+      while(drops.length && now - drops[0].t > TRAIL.life) drops.shift();
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = ink;
+
+      var n = pts.length;
+      if(n > 2){
+        var L = [], R = [];
+        for(var i = 0; i < n; i++){
+          var p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+          var nx = -(b.y - a.y), ny = (b.x - a.x), len = Math.sqrt(nx*nx + ny*ny) || 1; nx /= len; ny /= len;
+          var k = 1 - (now - p.t) / TRAIL.life;                              // 1 fresh ... 0 gone
+          var w = TRAIL.width * p.f * Math.pow(Math.max(k, 0), 1.35) * .5;   // half-width: sharp tail, round head
+          L.push({ x:p.x + nx*w, y:p.y + ny*w }); R.push({ x:p.x - nx*w, y:p.y - ny*w });
+        }
+        ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
+        for(var j = 1; j < n - 1; j++) ctx.quadraticCurveTo(L[j].x, L[j].y, (L[j].x + L[j+1].x) / 2, (L[j].y + L[j+1].y) / 2);
+        ctx.lineTo(L[n-1].x, L[n-1].y);
+        var hd = pts[n - 1], hw = Math.max(.1, Math.hypot(L[n-1].x - R[n-1].x, L[n-1].y - R[n-1].y) / 2);
+        ctx.arc(hd.x, hd.y, hw, Math.atan2(L[n-1].y - hd.y, L[n-1].x - hd.x), Math.atan2(R[n-1].y - hd.y, R[n-1].x - hd.x), false);
+        for(var m = n - 2; m > 0; m--) ctx.quadraticCurveTo(R[m].x, R[m].y, (R[m].x + R[m-1].x) / 2, (R[m].y + R[m-1].y) / 2);
+        ctx.lineTo(R[0].x, R[0].y); ctx.closePath(); ctx.fill();
+      }
+      for(var q = 0; q < drops.length; q++){                                 // little ink flicks
+        var d = drops[q], kk = 1 - (now - d.t) / TRAIL.life; d.x += d.vx; d.y += d.vy; d.vx *= .94; d.vy *= .94;
+        ctx.globalAlpha = Math.max(0, kk); ctx.beginPath(); ctx.arc(d.x, d.y, d.r * kk + .3, 0, 6.2832); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if(pts.length || drops.length || (active && (Math.abs(tx - hx) > .3 || Math.abs(ty - hy) > .3))) requestAnimationFrame(frame); else running = false;
+    }
+  }
+
   /* =================================================================
      START
      ================================================================= */
@@ -528,6 +646,9 @@
     smoothScroll();                                       // always (unless the site's own smooth scroll exists)
     book();                                               // 3D book in the footer
     eyeScrub();                                           // eyelids follow the scroll
+    cursor();                                             // red OPEN circle on cards
+    fontGuard();
+    trail();                                              // comet tail behind the mouse
     if(window.__dkfx){ return; }                          // original animation engine is alive -> leave the rest to it
     root.classList.add('fx-fallback');                    // original reveal styles off: everything visible
     loopBand();                                           // endless text band (must run before scrollEffects)
