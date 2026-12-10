@@ -568,7 +568,7 @@
      TRAIL = { life: how long the tail lasts (ms), width: thickness at the pointer (px),
                follow: 0.1 (lazy, silky) ... 0.6 (tight), drops: 0-1 ink droplets when moving fast }
      ================================================================= */
-  var TRAIL = { life: 300, width: 9, follow: .65, drops: .3 };
+  var TRAIL = { life: 300, width: 9, follow: .65, drops: .7 };   // drops = ink dots left behind (they fade after ~2 s)
   function trail(){
     if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
     if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -605,10 +605,10 @@
       var sp = Math.sqrt(dx*dx + dy*dy) * TRAIL.follow;                 // pixels moved this frame
       if(active && sp > .25){
         pts.push({ x:hx, y:hy, t:now, f:Math.min(1, .4 + sp / 14) });   // faster stroke = fatter ink
-        if(sp > 9 && Math.random() < TRAIL.drops * .25) drops.push({ x:hx, y:hy, vx:(Math.random()-.5)*3, vy:(Math.random()-.5)*3, t:now, r:1.2 + Math.random()*2.2 });
+        if(sp > 2.5 && Math.random() < TRAIL.drops * .5) drops.push({ x:hx + (Math.random()-.5)*16, y:hy + (Math.random()-.5)*16, vx:(Math.random()-.5)*.5, vy:(Math.random()-.5)*.5, t:now, r:1.2 + Math.random()*3.8, life:1500 + Math.random()*1000 });
       }
       while(pts.length && now - pts[0].t > TRAIL.life) pts.shift();
-      while(drops.length && now - drops[0].t > TRAIL.life) drops.shift();
+      drops = drops.filter(function(d){ return now - d.t < d.life; });
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = ink;
 
@@ -631,11 +631,213 @@
         ctx.lineTo(R[0].x, R[0].y); ctx.closePath(); ctx.fill();
       }
       for(var q = 0; q < drops.length; q++){                                 // little ink flicks
-        var d = drops[q], kk = 1 - (now - d.t) / TRAIL.life; d.x += d.vx; d.y += d.vy; d.vx *= .94; d.vy *= .94;
+        var d = drops[q], kk = 1 - (now - d.t) / d.life; d.x += d.vx; d.y += d.vy; d.vx *= .96; d.vy *= .96;
         ctx.globalAlpha = Math.max(0, kk); ctx.beginPath(); ctx.arc(d.x, d.y, d.r * kk + .3, 0, 6.2832); ctx.fill();
       }
       ctx.globalAlpha = 1;
       if(pts.length || drops.length || (active && (Math.abs(tx - hx) > .3 || Math.abs(ty - hy) > .3))) requestAnimationFrame(frame); else running = false;
+    }
+  }
+
+
+  /* =================================================================
+     HERO ALIVE  (1) the boy's coat + scarf flow in the wind   (2) grey cloud streaks drift right -> left
+                 (3) the two tapes slam in, cross more as you scroll, and speed up when you scroll fast
+                 (4) the page slides OVER the hero (hero moves slower than the page)
+     ================================================================= */
+  var WIND = { coat: .016, scarf: .012, speed: 1 };
+  /* the boy himself: sway = how far he leans side to side | breathe = chest rising | hair = hair ripple
+     (bigger number = more movement)  | lift = extra px the picture sits above the black tapes so the rails + city stay visible */
+  var PERSON = { sway: .010, breathe: .005, hair: .0016, hips: .80, left: .46, lift: 30 };      // coat/scarf = how far the cloth moves (fraction of picture) | speed = wave speed
+
+  function living(){
+    var box = document.querySelector('section.hero .living'); if(!box) return;
+    var img = box.querySelector('.living__img'), cv = box.querySelector('.living__canvas');
+    if(!img || !cv || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var ctx = cv.getContext('2d'); if(!ctx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = 0, H = 0, S = 1, ox = 0, oy = 0, iw = 0, ih = 0;
+    var seen = true, running = false, ready = false, src = img, lift = 0;
+
+    function layout(){
+      W = Math.round(box.offsetWidth * dpr); H = Math.round(box.offsetHeight * dpr);
+      iw = img.naturalWidth; ih = img.naturalHeight;
+      if(!W || !H || !iw) return false;
+      cv.width = W; cv.height = H;
+      S = Math.max(W / iw, H / ih);                       // object-fit: cover
+      lift = liftPx() * dpr;
+      lift = Math.max(0, Math.min(lift, H - ih * S + .13 * ih * S));      // never lift so far that the top of his head is cut off
+      ox = (W - iw * S) * .72; oy = (H - ih * S) - lift;  // object-position: 72% 100%, then lifted above the tapes
+      return true;
+    }
+    /* the bottom of the picture (rails + city) can hide behind the black tapes or below the screen edge on laptops.
+       This returns how many px to lift the picture so its bottom ends just above the tapes. */
+    function liftPx(){
+      var hero = document.querySelector('section.hero'), art = box.closest('.hero__art'), tp = document.querySelector('.tapes');
+      if(!hero || !art) return 0;
+      var top = 0, n = art;
+      while(n && n !== hero){ top += n.offsetTop; n = n.offsetParent; }
+      if(!n) return 0;
+      var hr = hero.getBoundingClientRect();
+      var tapesTop = tp ? tp.getBoundingClientRect().top - hr.top : hr.height;
+      var limit = Math.min(innerHeight, tapesTop + PERSON.lift) - top;         // lowest point (inside the picture box) we want to see
+      return Math.max(0, Math.min(box.offsetHeight * .35, box.offsetHeight - limit));
+    }
+    /* turn the white picture into black INK on a see-through background, so the page paper shows through
+       (no white box, fits perfectly). If the browser blocks reading pixels (file://), we keep the old multiply blend. */
+    function makeInk(){
+      try{
+        var c = document.createElement('canvas'); c.width = iw; c.height = ih;
+        var x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        var d = x.getImageData(0, 0, iw, ih), p = d.data, i, a;
+        for(i = 0; i < p.length; i += 4){ a = 255 - (p[i] * .3 + p[i+1] * .59 + p[i+2] * .11); a = a > 140 ? 255 : a * 1.25; p[i] = 14; p[i+1] = 14; p[i+2] = 16; p[i+3] = a > 255 ? 255 : a; }
+        x.putImageData(d, 0, 0); src = c; cv.style.mixBlendMode = 'normal';
+      }catch(e){ src = img; }
+    }
+    function draw(now){
+      var t = now / 1000 * WIND.speed, i, step = 3 * dpr;
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(src, 0, 0, iw, ih, ox, oy, iw * S, ih * S);          // the still picture
+
+      /* THE BOY: everything above the hips (boy + cape) leans and breathes a little, the feet stay planted.
+         We wipe that part of the canvas and draw it again, sheared (lean) and stretched (breath) around the hips. */
+      var pv = oy + PERSON.hips * ih * S, bx = ox + PERSON.left * iw * S, bw = W - bx;
+      var lean = PERSON.sway * (Math.sin(t * .9) + .4 * Math.sin(t * 2.1 + 1)), brt = PERSON.breathe * Math.sin(t * 1.7);
+      ctx.save();
+      ctx.clearRect(bx, 0, bw, pv);
+      ctx.beginPath(); ctx.rect(bx, 0, bw, pv); ctx.clip();
+      ctx.setTransform(1, 0, -lean, 1 + brt, lean * pv, -brt * pv);
+      ctx.drawImage(src, 0, 0, iw, ih, ox, oy, iw * S, ih * S);
+
+      /* HAIR: thin rows around the head ripple sideways */
+      var hy0 = .16 * ih, hh = .10 * ih, hx0 = .50 * iw, hw = .20 * iw, hrh = step / S, HH = PERSON.hair * iw;
+      for(var hyy = hy0; hyy < hy0 + hh; hyy += hrh){
+        var hk = Math.sin((hyy - hy0) / hh * Math.PI), hdx = HH * hk * Math.sin(hyy / ih * 70 - t * 4.1);
+        ctx.drawImage(src, hx0 - hdx, hyy, hw, hrh + .6 / S, ox + hx0 * S, oy + hyy * S, hw * S, step + .6);
+      }
+
+      /* COAT: thin vertical slices of the cape area slide up/down in a travelling wave, stronger toward the tip */
+      var v0 = .40 * ih, sh = .39 * ih, sw = step / S, A = WIND.coat * ih;
+      for(var sx = .58 * iw; sx < iw; sx += sw){
+        var u = sx / iw, a = Math.min(1, Math.max(0, (u - .60) / .37)); a = a * a * (3 - 2 * a);
+        var dy = A * a * (Math.sin(u * 16 - t * 3.2) + .45 * Math.sin(u * 31 - t * 5.3 + 1.1));
+        ctx.drawImage(src, sx, v0 - dy, sw + .6 / S, sh, ox + sx * S, oy + v0 * S, step + .6, sh * S);
+      }
+      /* SCARF: thin horizontal slices sway sideways, stronger toward the loose end (top) */
+      var x0 = .50 * iw, wx = .38 * iw, hs = .30 * ih, rh = step / S, B = WIND.scarf * iw;
+      for(var sy = 0; sy < hs; sy += rh){
+        var f = Math.pow(1 - sy / hs, 1.3), dx = B * f * Math.sin(sy / ih * 38 - t * 2.6);
+        ctx.drawImage(src, x0 - dx, sy, wx, rh + .6 / S, ox + x0 * S, oy + sy * S, wx * S, step + .6);
+      }
+      ctx.restore();
+    }
+    function frame(now){
+      if(!seen || document.hidden){ running = false; return; }
+      draw(now); requestAnimationFrame(frame);
+    }
+    function go(){ if(!running && seen){ running = true; requestAnimationFrame(frame); } }
+
+    function boot(){
+      if(!layout()) return;
+      makeInk();
+      draw(performance.now()); box.setAttribute('data-ready', 'true'); ready = true;     // site CSS hides the plain <img> when data-ready=true
+      setTimeout(function(){ box.classList.add('fx-wave'); }, 3200);                       // after the intro entrance: stop the whole-picture bobbing, only the cloth moves
+      new IntersectionObserver(function(e){ seen = e[0].isIntersecting; if(seen) go(); }, { threshold: 0 }).observe(box);
+      if(window.ResizeObserver) new ResizeObserver(function(){ if(layout()) draw(performance.now()); }).observe(box);
+      else addEventListener('resize', function(){ if(layout()) draw(performance.now()); });
+      document.addEventListener('visibilitychange', go);
+      go();
+    }
+    if(img.complete && img.naturalWidth) boot(); else img.addEventListener('load', boot, { once:true });
+  }
+
+  /* =================================================================
+     BOOKS DROP IN  ("Also on the shelf"): every time you scroll down to the shelf, the books fall from the top
+     of the screen, land with a little bounce and settle.   (edit the numbers below)
+     ================================================================= */
+  var DROP = { duration: 1500, stagger: 140, spin: 28 };      // ms for one book | ms between books | tumble angle in degrees
+
+  function shelfDrop(){
+    var shelf = document.querySelector('.shelf');
+    if(!shelf || !shelf.animate || !IO || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var books = [].slice.call(shelf.querySelectorAll('.tome__place'));
+    if(!books.length) return;
+    var anims = [];
+    function wait(){ anims.forEach(function(a){ a.cancel(); }); shelf.classList.add('fx-shelf-wait'); }
+    function play(){
+      var fall = Math.max(300, shelf.getBoundingClientRect().top + 240);       // start above the top edge of the screen
+      shelf.classList.remove('fx-shelf-wait');
+      anims = books.map(function(b, i){
+        var spin = (i % 2 ? 1 : -1) * DROP.spin * (.5 + Math.random() * .5), up = 12 + Math.random() * 12;
+        return b.animate([
+          { translate: '0 -' + fall + 'px', rotate: spin + 'deg',        opacity: 1, easing: 'cubic-bezier(.55,0,.95,.55)' },
+          { translate: '0 0',               rotate: (-spin * .14) + 'deg', opacity: 1, offset: .56, easing: 'cubic-bezier(.2,.6,.4,1)' },
+          { translate: '0 -' + up + 'px',   rotate: (spin * .07) + 'deg',  opacity: 1, offset: .70, easing: 'cubic-bezier(.55,0,.95,.55)' },
+          { translate: '0 0',               rotate: '-1deg',               opacity: 1, offset: .82, easing: 'cubic-bezier(.2,.6,.4,1)' },
+          { translate: '0 -4px',            rotate: '0deg',                opacity: 1, offset: .90, easing: 'cubic-bezier(.55,0,.95,.55)' },
+          { translate: '0 0',               rotate: '0deg',                opacity: 1 }
+        ], { duration: DROP.duration, delay: i * DROP.stagger, fill: 'backwards' });
+      });
+    }
+    wait();
+    new IntersectionObserver(function(e){
+      if(e[0].isIntersecting) play(); else wait();
+    }, { threshold: .25 }).observe(shelf);
+    setTimeout(function(){ if(shelf.classList.contains('fx-shelf-wait') && shelf.getBoundingClientRect().top < innerHeight * .75) play(); }, 4000);   // failsafe
+  }
+
+  function streaks(){
+    var hero = document.querySelector('section.hero'); if(!hero) return;
+    var art = hero.querySelector('.hero__art'), box = document.createElement('div');
+    box.className = 'fx-streaks'; box.setAttribute('aria-hidden', 'true');
+    var html = '', i, r = function(a, b){ return a + Math.random() * (b - a); };
+    for(i = 0; i < 8; i++)        // soft cloud wisps (big)
+      html += '<i class="fx-wisp" style="top:' + r(6, 70).toFixed(1) + '%;width:' + r(30, 55).toFixed(0) + 'vw;height:' + r(3.5, 8).toFixed(1) + 'vw;--d:' + r(22, 45).toFixed(0) + 's;--o:' + r(.5, 1).toFixed(2) + ';animation-delay:-' + r(0, 45).toFixed(0) + 's"></i>';
+    for(i = 0; i < 24; i++)       // thin flat wind lines (fast)
+      html += '<i class="fx-cloud-line" style="top:' + r(5, 82).toFixed(1) + '%;width:' + r(14, 42).toFixed(0) + 'vw;height:' + (Math.random() < .3 ? 2 : 1) + 'px;--d:' + r(5, 12).toFixed(0) + 's;--o:' + r(.45, 1).toFixed(2) + ';animation-delay:-' + r(0, 12).toFixed(0) + 's"></i>';
+    box.innerHTML = html;
+    if(art && art.nextSibling) hero.insertBefore(box, art.nextSibling); else hero.appendChild(box);
+  }
+
+  function tapes(){
+    var wrap = document.querySelector('.tapes'); if(!wrap) return;
+    var a = wrap.querySelector('.tape--a'), b = wrap.querySelector('.tape--b');
+    function enter(){
+      if(!a || !b || !a.animate) return;
+      var ease = 'cubic-bezier(.2,.85,.25,1)';
+      a.animate([{ translate:'-118vw 0' }, { translate:'3vw 0', offset:.72 }, { translate:'0 0' }], { duration:1500, easing:ease, fill:'backwards' });
+      b.animate([{ translate:'118vw 0' }, { translate:'-3vw 0', offset:.72 }, { translate:'0 0' }], { duration:1500, delay:180, easing:ease, fill:'backwards' });
+    }
+    if(document.documentElement.classList.contains('fx-intro')) addEventListener('fx:intro-release', function(){ setTimeout(enter, 450); }, { once:true });
+    else enter();
+
+    /* scroll: tapes cross more + marquee speeds up with scroll speed */
+    var anims = [].map.call(wrap.querySelectorAll('.tape__track'), function(t){ return t.getAnimations()[0]; }).filter(Boolean);
+    var lastY = scrollY, boost = 0, tick = false;
+    function loop(){
+      var y = scrollY, v = Math.abs(y - lastY); lastY = y;
+      boost = Math.max(v, boost * .93);
+      var rate = 1 + Math.min(9, boost / 14);
+      anims.forEach(function(an){ an.playbackRate = rate; });
+      var r = wrap.getBoundingClientRect(), p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height))) - .5;
+      wrap.style.setProperty('--d', p.toFixed(3));
+      if(boost > .3 || Math.abs(v) > 0) requestAnimationFrame(loop); else { tick = false; anims.forEach(function(an){ an.playbackRate = 1; }); }
+    }
+    addEventListener('scroll', function(){ if(!tick){ tick = true; requestAnimationFrame(loop); } }, { passive:true });
+  }
+
+  /* STACK: the hero stays STILL (pinned). The sections below slide up and cover it like a pile of pages. */
+  function stack(){
+    var hero = document.querySelector('section.hero'); if(!hero || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    function pin(){ hero.style.top = Math.min(0, innerHeight - hero.offsetHeight) + 'px'; }   // taller than the screen? pin its bottom
+    pin(); addEventListener('resize', pin);
+    hero.classList.add('fx-pinned');
+    var paper = getComputedStyle(document.body).backgroundColor, first = true;
+    for(var el = hero.nextElementSibling; el; el = el.nextElementSibling){
+      if(el.classList.contains('tapes')) continue;                    // the tapes already float above everything
+      el.classList.add('fx-cover');
+      if(first){ el.classList.add('fx-first'); first = false; }
+      var bg = getComputedStyle(el).backgroundColor;
+      if(!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) el.style.backgroundColor = paper;   // page must be solid to hide the hero
     }
   }
 
@@ -649,6 +851,8 @@
     cursor();                                             // red OPEN circle on cards
     fontGuard();
     trail();                                              // comet tail behind the mouse
+    living(); streaks(); tapes(); stack();                // hero: flowing coat, cloud streaks, tapes, pages stack over hero
+    shelfDrop();                                          // project books fall onto the shelf when you scroll to it
     if(window.__dkfx){ return; }                          // original animation engine is alive -> leave the rest to it
     root.classList.add('fx-fallback');                    // original reveal styles off: everything visible
     loopBand();                                           // endless text band (must run before scrollEffects)

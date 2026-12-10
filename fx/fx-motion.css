@@ -291,3 +291,69 @@ h1,h2,h3,h4,h5,h6,.display,[class*="display"],[class*="__title"],[class*="__rank
 .credits__social a:hover::after{transform:scaleX(1)}
 .credits__social a span{display:inline-block;transition:transform .3s}
 .credits__social a:hover span{transform:translate(3px,-3px)}
+
+
+/* ------------------------------------------------------------------
+   17. HERO ALIVE
+   ------------------------------------------------------------------ */
+/* the flowing-coat canvas replaces the plain picture; same blend as the picture had */
+.living__canvas{mix-blend-mode:multiply}
+/* once the cloth is moving, the whole picture stays still (no bobbing) */
+.living.fx-wave{animation:none !important}
+
+/* grey cloud streaks: right -> left, endless */
+.fx-streaks{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.fx-cloud-line,.fx-wisp{position:absolute;left:100%;display:block;will-change:transform;
+  animation:fx-streak var(--d,20s) linear infinite}
+.fx-cloud-line{background:linear-gradient(90deg,transparent,rgba(86,82,75,.42) 30%,rgba(86,82,75,.42) 70%,transparent);opacity:var(--o,1)}
+.fx-wisp{border-radius:50%;opacity:calc(var(--o,1) * .16);
+  background:radial-gradient(ellipse at 50% 50%,rgba(95,90,82,.9) 0%,rgba(95,90,82,0) 68%)}
+@keyframes fx-streak{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-100vw - 100%),0,0)}}
+
+/* tapes cross more while you scroll (value --d is set by fx-motion.js) */
+.tape--a{rotate:calc(var(--d,0) * -5deg)}
+.tape--b{rotate:calc(var(--d,0) * 5deg)}
+
+@media (prefers-reduced-motion:reduce){.fx-cloud-line,.fx-wisp{animation:none}}
+
+/* ------------------------------------------------------------------
+   18. STACK: hero pinned, next sections slide over it
+   ------------------------------------------------------------------ */
+.fx-pinned{position:sticky;z-index:0}
+.fx-cover{position:relative;z-index:2}
+.fx-first{box-shadow:0 -30px 60px -26px rgba(0,0,0,.4)}
+
+
+/* ======================================================================
+   19. BOOKS DROP IN  ("Also on the shelf")  - books wait invisible until the shelf is on screen
+   ====================================================================== */
+.fx-shelf-wait .tome__place{opacity:0}
+
+/* ======================================================================
+   20. HERO PICTURE EDGES  - the picture is now see-through ink (no white box), so the old strong TOP fade
+   (which washed out the boy's head) is shortened. Raise 1.5% to fade more. Left fade is unchanged.
+   ====================================================================== */
+@media (min-width:768px){
+  .hero__art{
+    -webkit-mask-image:linear-gradient(90deg,#0000 22%,#000 46%),linear-gradient(180deg,#0000 0%,#000 1.5%);
+    mask-image:linear-gradient(90deg,#0000 22%,#000 46%),linear-gradient(180deg,#0000 0%,#000 1.5%);
+  }
+}
+
+
+/* ======================================================================
+   21. CERTIFICATES  (the old "receipts" section)  - every card shows the certificate picture on top
+   ====================================================================== */
+.ticket.cert{min-height:0;grid-column:span 4}
+.ticket.cert:last-child:nth-child(odd){grid-column:span 4}
+.ticket.cert .ticket__rank,
+.ticket.cert:nth-child(-n+3) .ticket__rank{max-width:none;font-size:clamp(1.5rem,2.3vw,2.2rem);line-height:1.02;margin-top:.15rem}
+.ticket.cert .ticket__stamp{top:auto;bottom:2.6rem}                       /* stamp sits low-right, over the picture's corner */
+.cert__view{display:block;position:relative;aspect-ratio:4/3;margin:0 0 .85rem;overflow:hidden;
+  border:2px solid var(--ink);background:rgba(0,0,0,.05)}
+.cert__view img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+a.cert__view:hover img{transform:scale(1.05)}
+.cert__view--empty,.cert__view--pdf{display:grid;place-items:center;color:var(--mute)}
+.cert__view--pdf .display{font-size:clamp(3rem,6vw,5rem);color:var(--accent)}
+@media (max-width:899px){.ticket.cert,.ticket.cert:last-child:nth-child(odd){grid-column:span 12}}
+@media (min-width:900px) and (max-width:1199px){.ticket.cert,.ticket.cert:last-child:nth-child(odd){grid-column:span 6}}

@@ -47,7 +47,7 @@
     new MutationObserver(function(){accent=cssVar('--accent',accent);accentHi=cssVar('--accent-hi',accentHi);ink=cssVar('--ink',ink);})
       .observe(root,{attributes:true,attributeFilter:['data-theme']});
 
-    var N=W<700?16:38,P=[];
+    var N=0,P=[];   /* N = number of floating dots. 0 = none (the mouse now leaves ink dots instead). Raise to e.g. 30 to bring them back */
     function spawn(p,init){
       var kind=Math.random();
       p.t=kind<.5?0:kind<.82?1:2; /* 0 ink fleck, 1 ember, 2 streak */
